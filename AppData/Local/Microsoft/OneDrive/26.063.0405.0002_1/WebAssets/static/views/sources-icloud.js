@@ -1,0 +1,40 @@
+(function(){"use strict";console.log("[iCloud] sources-icloud.js loading..."),window.SourcesICloud={state:null,tileState:"not_shown",mountTimeout:null,async loadState(){try{const e=await fetch("/api/sources/icloud-state");if(!e.ok){console.warn("Failed to fetch iCloud state:",e.status),this.state=null;return}this.state=await e.json(),this.updateTileState()}catch(e){console.warn("Failed to load iCloud state:",e),this.state=null}},updateTileState(){!this.state||!this.state.installed?this.tileState="not_shown":this.state.state==="ghost"?this.tileState!=="connecting"&&(this.tileState="ghost"):this.state.state==="mounted"&&(this.tileState="not_shown",this.clearMountTimeout())},handleWsEvent(e,t){if(!this.state||!this.state.watchedRootFolderId)return!1;const o=e.name||"";if((e.item?.id||e.itemId||"")!==this.state.watchedRootFolderId)return!1;let s=!1;return o==="ItemAdded"&&this.tileState==="connecting"?(this.tileState="active",this.clearMountTimeout(),s=!0):o==="ItemRemoved"&&this.tileState==="active"&&(this.tileState="ghost",s=!0),s},createTile(e,t,o,l,s){const n=document.createElement("div");n.className="source-tile icloud-tile",n.id="iCloudTile";const r=this.tileState,a=document.documentElement.getAttribute("data-theme")!=="light"?"/static/icons/icloud-dark-20.png":"/static/icons/icloud-20.png",d="fm-icloud";return n.innerHTML=t(d),r==="ghost"?(this.renderGhostState(n,d,a),n.addEventListener("click",()=>this.handleGhostClick())):r==="connecting"?this.renderConnectingState(n,d,a):r==="active"?this.renderActiveState(n,d,a,e,o,l,s):r==="error"&&(this.renderErrorState(n,d,a),n.addEventListener("click",()=>this.handleGhostClick())),n},renderGhostState(e,t,o){e.classList.add("icloud-ghost"),e.innerHTML+=`<div class="tile-cover-placeholder icloud-ghost-bg" style="clip-path:url(#${t});-webkit-clip-path:url(#${t})"></div>`,e.innerHTML+='<div class="tile-overlay icloud-ghost-overlay"></div>',e.innerHTML+=`
+                <div class="tile-badge icloud-badge-ghost">
+                    <img src="${o}" alt="iCloud" width="14" height="14">
+                    <span class="tile-badge-label">iCloud</span>
+                </div>`;const l=this.state?.syncRootState||0;let s;l===1?s="Get iCloud for Windows":l===2?s="Sign in to iCloud":l===3?s="Sync iCloud photos":s="Connect iCloud Photos",e.innerHTML+=`
+                <div class="tile-info">
+                    <div class="tile-name">${s}</div>
+                </div>`,e.title=s},renderConnectingState(e,t,o){e.classList.add("icloud-connecting"),e.innerHTML+=`<div class="tile-cover-placeholder" style="clip-path:url(#${t});-webkit-clip-path:url(#${t})"></div>`,e.innerHTML+='<div class="tile-overlay"></div>',e.innerHTML+=`
+                <div class="tile-badge">
+                    <img src="${o}" alt="iCloud" width="14" height="14">
+                    <span class="tile-badge-label">iCloud</span>
+                </div>`,e.innerHTML+=`
+                <div class="icloud-connecting-overlay">
+                    <div class="icloud-connecting-spinner"></div>
+                    <div class="icloud-connecting-text">Connecting<span class="icloud-connecting-ellipsis"></span></div>
+                </div>`},renderActiveState(e,t,o,l,s,n,r){e.classList.add("icloud-active");const i=l.find(a=>a.syncRoot?.typeName==="iCloud"||this.state&&a.id===this.state.watchedRootFolderId);if(i){if(e.innerHTML+=`<div class="tile-cover-placeholder" style="clip-path:url(#${t});-webkit-clip-path:url(#${t})"></div>`,i.coverImageId){const c=`/SharePoint/_api/v2.1/drives/${i.driveId||"local"}/items/${i.coverImageId}/thumbnails/0/c800x800/content`;e.innerHTML+=`<div class="tile-mask-bg" style="clip-path:url(#${t});-webkit-clip-path:url(#${t})"><img class="tile-cover tile-cover-blur" src="${c}" loading="lazy" alt="" onerror="this.parentElement.style.display='none'"></div>`,e.innerHTML+=`<div class="tile-photo-body"><img class="tile-cover" src="${c}" loading="lazy" alt="" onerror="this.parentElement.style.display='none'"></div>`}e.innerHTML+='<div class="tile-overlay"></div>',e.innerHTML+=`
+                    <div class="tile-badge">
+                        <img src="${o}" alt="iCloud" width="14" height="14">
+                        <span class="tile-badge-label">iCloud Photos</span>
+                    </div>`;const a=[];i.photoCount&&a.push(`${i.photoCount} photo${i.photoCount!==1?"s":""}`),i.videoCount&&a.push(`${i.videoCount} video${i.videoCount!==1?"s":""}`),e.innerHTML+=`
+                    <div class="tile-info">
+                        <div class="tile-name">${s(i.name||this.state?.folderName||"iCloud Photos")}</div>
+                        <div class="tile-counts">${a.join(" \xB7 ")||"Empty"}</div>
+                    </div>`,e.addEventListener("click",d=>{const c=i.driveItemId||i.itemId||i.id;c&&n(c,i.name||this.state?.folderName||"iCloud Photos",i.path||"","icloud")})}else e.innerHTML+=`<div class="tile-cover-placeholder" style="clip-path:url(#${t});-webkit-clip-path:url(#${t})"></div>`,e.innerHTML+='<div class="tile-overlay"></div>',e.innerHTML+=`
+                    <div class="tile-badge">
+                        <img src="${o}" alt="iCloud" width="14" height="14">
+                        <span class="tile-badge-label">iCloud Photos</span>
+                    </div>`,e.innerHTML+=`
+                    <div class="tile-info">
+                        <div class="tile-name">${s(this.state?.folderName||"iCloud Photos")}</div>
+                        <div class="tile-counts">Loading...</div>
+                    </div>`},renderErrorState(e,t,o){e.classList.add("icloud-error"),e.innerHTML+=`<div class="tile-cover-placeholder" style="clip-path:url(#${t});-webkit-clip-path:url(#${t})"></div>`,e.innerHTML+='<div class="tile-overlay"></div>',e.innerHTML+=`
+                <div class="tile-badge icloud-badge-error">
+                    <img src="${o}" alt="iCloud" width="14" height="14">
+                    <span class="tile-badge-label">iCloud</span>
+                </div>`,e.innerHTML+=`
+                <div class="tile-info">
+                    <div class="tile-name">Connection failed</div>
+                    <div class="tile-counts">Click to retry</div>
+                </div>`},async handleGhostClick(){if(!this.state||!this.state.syncRootId){window.SourcesView&&window.SourcesView.showToast&&window.SourcesView.showToast("iCloud configuration unavailable");return}this.tileState="connecting",window.SourcesView&&window.SourcesView.render&&window.SourcesView.render(),this.mountTimeout=setTimeout(()=>{this.tileState==="connecting"&&(this.tileState="error",window.SourcesView&&(window.SourcesView.render&&window.SourcesView.render(),window.SourcesView.showToast&&window.SourcesView.showToast("iCloud connection timed out. Please try again.")),setTimeout(()=>{this.tileState==="error"&&(this.tileState="ghost",window.SourcesView&&window.SourcesView.render&&window.SourcesView.render())},4e3))},3e4);try{const e=await fetch("/api/sources/icloud-automount",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({syncRootId:this.state.syncRootId})});if(e.ok)await this.loadState();else{const o=(await e.json().catch(()=>({}))).error||`Connection failed (HTTP ${e.status})`;this.clearMountTimeout(),this.tileState="error",window.SourcesView&&(window.SourcesView.render&&window.SourcesView.render(),window.SourcesView.showToast&&window.SourcesView.showToast(o)),await this.loadState(),setTimeout(()=>{this.tileState==="error"&&(this.tileState="ghost",window.SourcesView&&window.SourcesView.render&&window.SourcesView.render())},4e3)}}catch(e){console.error("iCloud automount failed:",e),this.clearMountTimeout(),this.tileState="error",window.SourcesView&&(window.SourcesView.render&&window.SourcesView.render(),window.SourcesView.showToast&&window.SourcesView.showToast("Failed to connect to iCloud")),await this.loadState(),setTimeout(()=>{this.tileState==="error"&&(this.tileState="ghost",window.SourcesView&&window.SourcesView.render&&window.SourcesView.render())},4e3)}},clearMountTimeout(){this.mountTimeout&&(clearTimeout(this.mountTimeout),this.mountTimeout=null)}}})();
